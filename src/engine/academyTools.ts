@@ -1,3 +1,4 @@
+import { EXTRA_TOOL_GUIDES } from './academyToolsExtra';
 import type { ToolCategory, ToolGuide } from './academyTypes';
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
@@ -1099,4 +1100,5 @@ export const TOOL_GUIDES: ToolGuide[] = [
     defensiveMitigation: 'Bind MySQL to localhost or private subnets, enforce `require_secure_transport=ON` and `local_infile=OFF`, replace wildcard `ON *.*` grants with strict table-level privileges, and use parameterized SQL queries in apps.',
     relatedMissionId: 'fm-beg-06',
   },
+  ...EXTRA_TOOL_GUIDES,
 ];

@@ -734,16 +734,28 @@ function runSingleCommand(
         if (targets.length === 0) return { lines: [mkLine('pkg install: specify package name(s)', 'crimson')], sound: 'error' };
         let anyError = false;
         for (const rawPkg of targets) {
-          const pkgId =
-            rawPkg === 'python3'
-              ? 'python'
-              : rawPkg === 'nc'
-                ? 'netcat'
-                : rawPkg === 'mariadb' || rawPkg === 'mysql-client' || rawPkg === 'mariadb-client'
-                  ? 'mysql'
-                  : rawPkg === 'inetutils-ftp' || rawPkg === 'lftp'
-                    ? 'ftp'
-                    : rawPkg;
+          const pkgAliases: Record<string, string> = {
+            python3: 'python',
+            nc: 'netcat',
+            'netcat-openbsd': 'netcat',
+            mariadb: 'mysql',
+            'mysql-client': 'mysql',
+            'mariadb-client': 'mysql',
+            'inetutils-ftp': 'ftp',
+            lftp: 'ftp',
+            'openssl-tool': 'openssl',
+            wireshark: 'tshark',
+            'wireshark-tshark': 'tshark',
+            msf: 'metasploit',
+            msfconsole: 'metasploit',
+            'metasploit-framework': 'metasploit',
+            peass: 'linpeas',
+            exploitdb: 'searchsploit',
+            go: 'golang',
+            ssh: 'openssh',
+            strings: 'binutils',
+          };
+          const pkgId = pkgAliases[rawPkg] ?? rawPkg;
           const found = PACKAGES.find((p) => p.id === pkgId);
           if (!found) {
             lines.push(mkLine(`E: Unable to locate package ${rawPkg}`, 'crimson'));

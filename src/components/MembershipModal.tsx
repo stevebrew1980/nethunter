@@ -24,6 +24,8 @@ import {
   MembershipPlanId,
   MembershipRecord,
 } from '../engine/affiliateTypes';
+import { isLifetimeMember } from '../engine/offlineAccess';
+import { OfflinePanel } from './OfflinePanel';
 import {
   confirmSms2faEnrollment,
   formatAuthError,
@@ -85,6 +87,7 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
 }) => {
   const isAdmin = isUserAdmin(user);
   const isActive = isMembershipActive(membership);
+  const isLifetime = isLifetimeMember(membership);
   const authMethod = getAuthMethod(user);
   const enrolled2FA = hasEnrolled2FA(user);
 
@@ -991,6 +994,12 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
               </div>
             )}
           </section>
+
+          {/* Lifetime Offline Use & App Install Instructions */}
+          <OfflinePanel
+            isLifetime={isLifetime}
+            onSelectLifetime={() => setSelectedPlan('lifetime')}
+          />
         </div>
       </div>
     </div>

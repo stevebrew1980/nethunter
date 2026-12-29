@@ -11,11 +11,22 @@ import { MembershipModal } from './components/MembershipModal';
 import { MissionBriefPanel } from './components/MissionBriefPanel';
 import { MissionsDrawer } from './components/MissionsDrawer';
 import { MissionSelectModal } from './components/MissionSelectModal';
+import { OfflineGateOverlay, OfflineIndicator, PWAInstallButton } from './components/OfflineIndicator';
 import { PackageManagerPanel } from './components/PackageManagerPanel';
 import { ScriptsStudio } from './components/ScriptsStudio';
 import { NanoEditorModal, PauseModal, VictoryModal, ViEditorModal } from './components/StatusModals';
 import { TerminalPane } from './components/TerminalPane';
 import { TitleScreen } from './components/TitleScreen';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import {
+  buildOfflineEntitlement,
+  canRunInCurrentState,
+  clearOfflineEntitlement,
+  isLifetimeMember,
+  loadOfflineEntitlement,
+  saveOfflineEntitlement,
+} from './engine/offlineAccess';
+import { disableAndClearOfflineCache, enableLifetimeOfflineCache } from './services/offlineCacheService';
 import {
   type AcademyProgress,
   loadAcademyProgress,
@@ -383,8 +394,18 @@ export default function App() {
   });
   const [previewSplashConfig, setPreviewSplashConfig] = useState<SplashConfig | null>(null);
 
+  const isOnline = useOnlineStatus();
   const isAdmin = isUserAdmin(user);
   const isAdFree = isMembershipActive(membership);
+  const isLifetime = isLifetimeMember(membership);
+  const [cachedOfflineEntitlement, setCachedOfflineEntitlement] = useState(() =>
+    loadOfflineEntitlement()
+  );
+  const offlineAllowed = canRunInCurrentState({
+    isOnline,
+    membership,
+    cachedEntitlement: cachedOfflineEntitlement,
+  });
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -666,11 +687,34 @@ export default function App() {
           .catch(() => {});
       } else {
         setMembership(null);
-        saveCachedMembership(null);
+        // Only clear cached online membership / offline entitlement when actually online
+        // so verified Lifetime Access members keep offline access without a connection.
+        if (typeof navigator === 'undefined' || navigator.onLine) {
+          saveCachedMembership(null);
+        }
       }
     });
     return unsub;
   }, []);
+
+  // Sync verified Lifetime Access entitlement & offline service worker
+  useEffect(() => {
+    if (isLifetime && membership) {
+      const ent = buildOfflineEntitlement(membership);
+      if (ent) {
+        saveOfflineEntitlement(ent);
+        setCachedOfflineEntitlement(ent);
+      }
+      if (isOnline) {
+        enableLifetimeOfflineCache().catch(() => {});
+      }
+    } else if (isOnline && membership && !isLifetime) {
+      // User verified online with a non-Lifetime plan: revoke offline entitlement & cache
+      clearOfflineEntitlement();
+      setCachedOfflineEntitlement(null);
+      disableAndClearOfflineCache().catch(() => {});
+    }
+  }, [isLifetime, membership, isOnline]);
 
   // Cross-device sync lifecycle: pull+merge on sign-in, live subscribe, and reset on sign-out
   useEffect(() => {
@@ -1361,6 +1405,9 @@ export default function App() {
 
   const handleSignOut = async () => {
     await signOutUser();
+    clearOfflineEntitlement();
+    setCachedOfflineEntitlement(null);
+    await disableAndClearOfflineCache().catch(() => {});
     setSyncNotice('Signed out. Local saves remain active.');
   };
 
@@ -1565,6 +1612,7 @@ export default function App() {
 
             {/* Right Utility Controls */}
             <div className="flex items-center gap-1.5 shrink-0">
+              <PWAInstallButton isLifetime={isLifetime} />
               <button
                 type="button"
                 onClick={() => setAcademyOpen(true)}
@@ -1989,6 +2037,11 @@ export default function App() {
           }}
           onMainMenu={handleReturnMainMenu}
         />
+      )}
+
+      <OfflineIndicator isOfflineAllowed={Boolean(isLifetime || cachedOfflineEntitlement)} />
+      {!offlineAllowed && (
+        <OfflineGateOverlay onRetry={() => window.location.reload()} />
       )}
     </ErrorBoundary>
   );

@@ -79,9 +79,10 @@ export const MEMBERSHIP_PLANS: readonly MembershipPlanDef[] = [
     billingLabel: '£15 one-time',
     durationDays: null,
     badge: 'Founder',
-    savingsNote: 'Pay once, ad-free forever',
+    savingsNote: 'Pay once — ad-free & offline forever',
     features: [
       'Permanent ad-free experience',
+      'Offline Use (installable app & full cached labs)',
       'Includes all future app updates',
       'Priority support for new lab packs',
     ],
