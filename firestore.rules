@@ -1,0 +1,406 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.uid == 'GIWfUxbGVVM62s588wTgZzzHhiQ2' ||
+        request.auth.token.email == 'brew.stephen@gmail.com' ||
+        request.auth.token.email == 'brew.stephen@googlemail.com'
+      );
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'codename', 'points', 'accuracyPct', 'xp',
+          'level', 'missionsCompleted', 'badgesCount', 'rankTitle',
+          'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'codename', 'points', 'accuracyPct', 'xp',
+          'level', 'missionsCompleted', 'badgesCount', 'rankTitle',
+          'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.codename is string && data.codename.size() >= 2 && data.codename.size() <= 32 &&
+        data.points is int && data.points >= 0 && data.points <= 500000 &&
+        data.accuracyPct is int && data.accuracyPct >= 0 && data.accuracyPct <= 100 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 200000 &&
+        data.level is int && data.level >= 1 && data.level <= 200 &&
+        data.missionsCompleted is int && data.missionsCompleted >= 0 && data.missionsCompleted <= 200 &&
+        data.badgesCount is int && data.badgesCount >= 0 && data.badgesCount <= 100 &&
+        data.rankTitle is string && data.rankTitle.size() >= 1 && data.rankTitle.size() <= 48 &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProgress(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'codename', 'xp', 'totalPoints', 'completedMissionIds',
+          'unlockedAchievements', 'installedPackages', 'scriptsExecutedTotal',
+          'commandsRunTotal', 'rootModeActivations', 'sandboxUsed', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'codename', 'xp', 'totalPoints', 'completedMissionIds',
+          'unlockedAchievements', 'installedPackages', 'scriptsExecutedTotal',
+          'commandsRunTotal', 'rootModeActivations', 'sandboxUsed',
+          'extendedJson', 'clientUpdatedAtMs', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.codename is string && data.codename.size() >= 2 && data.codename.size() <= 32 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 200000 &&
+        data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 500000 &&
+        isValidStringArray(data.completedMissionIds, 100) &&
+        isValidStringArray(data.unlockedAchievements, 100) &&
+        isValidStringArray(data.installedPackages, 64) &&
+        data.scriptsExecutedTotal is int && data.scriptsExecutedTotal >= 0 && data.scriptsExecutedTotal <= 100000 &&
+        data.commandsRunTotal is int && data.commandsRunTotal >= 0 && data.commandsRunTotal <= 1000000 &&
+        data.rootModeActivations is int && data.rootModeActivations >= 0 && data.rootModeActivations <= 100000 &&
+        data.sandboxUsed is bool &&
+        (!('extendedJson' in data) || (data.extendedJson is string && data.extendedJson.size() <= 200000)) &&
+        (!('clientUpdatedAtMs' in data) || (data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScenario(data) {
+      return data.keys().hasAll([
+          'id', 'order', 'title', 'subtitle', 'difficulty', 'category',
+          'xpReward', 'estimatedMinutes', 'briefing', 'flag',
+          'releaseTag', 'published', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'order', 'title', 'subtitle', 'difficulty', 'category',
+          'xpReward', 'estimatedMinutes', 'briefing', 'flag',
+          'releaseTag', 'published', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.order is int && data.order >= 1 && data.order <= 500 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+        data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 160 &&
+        data.difficulty in ['Beginner', 'Intermediate', 'Advanced', 'Expert'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 48 &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 10000 &&
+        data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 120 &&
+        data.briefing is string && data.briefing.size() >= 1 && data.briefing.size() <= 1000 &&
+        data.flag is string && data.flag.size() >= 3 && data.flag.size() <= 64 &&
+        data.releaseTag is string && data.releaseTag.size() >= 1 && data.releaseTag.size() <= 32 &&
+        data.published is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSplashConfig(data) {
+      return data.keys().hasAll([
+          'enabled', 'headline', 'subheadline', 'ctaLabel',
+          'disclosureText', 'themeAccent', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'enabled', 'headline', 'subheadline', 'ctaLabel',
+          'disclosureText', 'themeAccent', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.enabled is bool &&
+        data.headline is string && data.headline.size() >= 2 && data.headline.size() <= 80 &&
+        data.subheadline is string && data.subheadline.size() <= 200 &&
+        data.ctaLabel is string && data.ctaLabel.size() >= 2 && data.ctaLabel.size() <= 40 &&
+        data.disclosureText is string && data.disclosureText.size() <= 240 &&
+        data.themeAccent in ['emerald', 'amber', 'cyan'] &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliateProduct(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'affiliateUrl',
+          'imageUrl', 'priceLabel', 'badge', 'sortOrder', 'active',
+          'featured', 'createdAtMs', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'affiliateUrl',
+          'imageUrl', 'priceLabel', 'badge', 'sortOrder', 'active',
+          'featured', 'createdAtMs', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id.size() <= 64 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+        data.description is string && data.description.size() <= 220 &&
+        data.category in ['Hardware', 'Books', 'Courses', 'Software', 'Accessories'] &&
+        data.affiliateUrl is string && data.affiliateUrl.size() >= 9 && data.affiliateUrl.size() <= 500 &&
+        data.affiliateUrl.matches('^https://[^\\s]+$') &&
+        data.imageUrl is string && data.imageUrl.size() <= 500 &&
+        data.imageUrl.matches('^(|https://[^\\s]+|/affiliate-images/[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\\.(png|jpg|jpeg|webp|gif))$') &&
+        data.priceLabel is string && data.priceLabel.size() <= 32 &&
+        data.badge is string && data.badge.size() <= 24 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999 &&
+        data.active is bool &&
+        data.featured is bool &&
+        data.createdAtMs is int && data.createdAtMs >= 0 &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliateStat(data, productId) {
+      return data.keys().hasAll([
+          'productId', 'title', 'impressions', 'clicks',
+          'lastShownAtMs', 'lastClickedAtMs', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'productId', 'title', 'impressions', 'clicks',
+          'lastShownAtMs', 'lastClickedAtMs', 'updatedAt'
+        ]) &&
+        isValidId(data.productId) &&
+        data.productId == productId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.impressions is int && data.impressions >= 0 && data.impressions <= 10000000 &&
+        data.clicks is int && data.clicks >= 0 && data.clicks <= 10000000 &&
+        (data.lastShownAtMs == null || data.lastShownAtMs is int) &&
+        (data.lastClickedAtMs == null || data.lastClickedAtMs is int) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMembershipPrice(plan, price) {
+      return (plan == 'monthly' && price == 1) ||
+        (plan == 'yearly' && price == 8) ||
+        (plan == 'lifetime' && price == 15);
+    }
+
+    function isValidMembership(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'email', 'plan', 'priceGbp', 'status',
+          'includesUpdates', 'expiresAtMs', 'authMethod',
+          'twoFactorEnabled', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'email', 'plan', 'priceGbp', 'status',
+          'includesUpdates', 'expiresAtMs', 'authMethod',
+          'twoFactorEnabled', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.email is string && data.email.size() <= 160 &&
+        data.plan in ['monthly', 'yearly', 'lifetime'] &&
+        isValidMembershipPrice(data.plan, data.priceGbp) &&
+        data.status in ['active', 'pending_payment', 'expired', 'cancelled'] &&
+        data.includesUpdates == true &&
+        (data.expiresAtMs == null || data.expiresAtMs is int) &&
+        data.authMethod in ['google', 'password'] &&
+        data.twoFactorEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    // Public global leaderboard (no PII)
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId) && (isOwner(entryId) || (resource != null && resource.data.visibility == 'public'));
+      allow list: if resource.data.visibility == 'public';
+      allow create: if isVerified() &&
+        isValidId(entryId) &&
+        entryId == request.auth.uid &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(entryId) &&
+        entryId == request.auth.uid &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'codename', 'points', 'accuracyPct', 'xp', 'level',
+          'missionsCompleted', 'badgesCount', 'rankTitle', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() || (isVerified() && isValidId(entryId) && existing().ownerId == request.auth.uid);
+    }
+
+    // Private operator progress (isolated strictly to owner)
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId) &&
+        isValidId(docId) &&
+        isOwner(userId) &&
+        isValidUserProgress(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidId(docId) &&
+        isOwner(userId) &&
+        isValidUserProgress(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'codename', 'xp', 'totalPoints', 'completedMissionIds',
+          'unlockedAchievements', 'installedPackages', 'scriptsExecutedTotal',
+          'commandsRunTotal', 'rootModeActivations', 'sandboxUsed',
+          'extendedJson', 'clientUpdatedAtMs', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+    }
+
+    // Remotely updatable exploit scenarios
+    match /scenarios/{scenarioId} {
+      allow get: if isValidId(scenarioId) && (isAdmin() || (resource != null && resource.data.published == true));
+      allow list: if resource.data.published == true;
+      allow create: if isAdmin() &&
+        isValidId(scenarioId) &&
+        isValidScenario(incoming()) &&
+        incoming().id == scenarioId &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(scenarioId) &&
+        isValidScenario(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'order', 'title', 'subtitle', 'difficulty', 'category',
+          'xpReward', 'estimatedMinutes', 'briefing', 'flag',
+          'releaseTag', 'published', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(scenarioId);
+    }
+
+    // Publicly readable splash screen config (writable only by app administrators)
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && (configId == 'splash' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(configId) &&
+        isValidSplashConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(configId) &&
+        isValidSplashConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'headline', 'subheadline', 'ctaLabel',
+          'disclosureText', 'themeAccent', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // Affiliate linked products for splash screen (active items public; admin manages all)
+    match /affiliateProducts/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || (resource != null && resource.data.active == true));
+      allow list: if isAdmin() || resource.data.active == true;
+      allow create: if isAdmin() &&
+        isValidId(productId) &&
+        isValidAffiliateProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(productId) &&
+        isValidAffiliateProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'affiliateUrl',
+          'imageUrl', 'priceLabel', 'badge', 'sortOrder',
+          'active', 'featured', 'createdAtMs', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Affiliate impression & click-through counters (non-PII aggregate stats; clients can only increment by +1)
+    match /affiliateStats/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) &&
+        exists(/databases/$(database)/documents/affiliateProducts/$(productId)) &&
+        isValidAffiliateStat(incoming(), productId) &&
+        incoming().impressions <= 1 &&
+        incoming().clicks <= 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) &&
+        isValidAffiliateStat(incoming(), productId) &&
+        incoming().productId == existing().productId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'impressions', 'clicks', 'lastShownAtMs', 'lastClickedAtMs', 'updatedAt'
+        ]) &&
+        (
+          (incoming().impressions == existing().impressions + 1 && incoming().clicks == existing().clicks) ||
+          (incoming().clicks == existing().clicks + 1 && incoming().impressions == existing().impressions)
+        );
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Ad-free memberships (£1/mo, £8/yr, £15 lifetime).
+    // Owners can read their own record and submit pending_payment checkout requests; only Admin activates/lists/deletes.
+    match /memberships/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isValidMembership(incoming(), userId) &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isSignedIn() && request.auth.uid == userId && incoming().status == 'pending_payment')
+        );
+      allow update: if isValidId(userId) &&
+        isValidMembership(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isSignedIn() &&
+            request.auth.uid == userId &&
+            incoming().status == 'pending_payment' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'plan', 'priceGbp', 'status', 'expiresAtMs', 'authMethod', 'twoFactorEnabled', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Admins registry (console-managed only)
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    // Connection probe document (read-only health check, no data exposure)
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+  }
+}

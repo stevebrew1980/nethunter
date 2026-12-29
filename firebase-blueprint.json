@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public operator ranking record indexed by accuracy-weighted points.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codename": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "points": { "type": "integer", "description": "Total accuracy-weighted points" },
+        "accuracyPct": { "type": "integer", "description": "Average mission accuracy percentage (0-100)" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "missionsCompleted": { "type": "integer" },
+        "badgesCount": { "type": "integer" },
+        "rankTitle": { "type": "string", "maxLength": 48 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "codename", "points", "accuracyPct", "xp", "level", "missionsCompleted", "badgesCount", "rankTitle", "visibility", "createdAt", "updatedAt"]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Private authenticated operator progress and preferences (isolated from public leaderboard).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codename": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "xp": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "completedMissionIds": { "type": "array" },
+        "unlockedAchievements": { "type": "array" },
+        "installedPackages": { "type": "array" },
+        "scriptsExecutedTotal": { "type": "integer" },
+        "commandsRunTotal": { "type": "integer" },
+        "rootModeActivations": { "type": "integer" },
+        "sandboxUsed": { "type": "boolean" },
+        "extendedJson": { "type": "string", "maxLength": 200000, "description": "JSON-serialized extended progress, city state, scripts, best scores/times, CLI preferences, and academy progress." },
+        "clientUpdatedAtMs": { "type": "integer", "description": "Client epoch timestamp (ms) used for conflict resolution across devices." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "codename", "xp", "totalPoints", "completedMissionIds", "unlockedAchievements", "installedPackages", "scriptsExecutedTotal", "commandsRunTotal", "rootModeActivations", "sandboxUsed", "updatedAt"]
+    },
+    "LiveScenario": {
+      "title": "LiveScenario",
+      "description": "Remotely published exploit scenario update drop.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "order": { "type": "integer" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Expert"] },
+        "category": { "type": "string", "maxLength": 48 },
+        "xpReward": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "briefing": { "type": "string", "maxLength": 1000 },
+        "flag": { "type": "string", "maxLength": 64 },
+        "releaseTag": { "type": "string", "maxLength": 32 },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "order", "title", "subtitle", "difficulty", "category", "xpReward", "estimatedMinutes", "briefing", "flag", "releaseTag", "published", "updatedAt"]
+    },
+    "SplashConfig": {
+      "title": "SplashConfig",
+      "description": "Administrator-customizable splash screen configuration for displaying affiliate linked products.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "headline": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subheadline": { "type": "string", "maxLength": 200 },
+        "ctaLabel": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "disclosureText": { "type": "string", "maxLength": 240 },
+        "themeAccent": { "type": "string", "enum": ["emerald", "amber", "cyan"] },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "headline", "subheadline", "ctaLabel", "disclosureText", "themeAccent", "updatedBy", "updatedAt"]
+    },
+    "AffiliateProduct": {
+      "title": "AffiliateProduct",
+      "description": "Affiliate linked product card shown on the customizable splash screen.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 220 },
+        "category": { "type": "string", "enum": ["Hardware", "Books", "Courses", "Software", "Accessories"] },
+        "affiliateUrl": { "type": "string", "minLength": 9, "maxLength": 500, "pattern": "^https://[^\\s]+$" },
+        "imageUrl": { "type": "string", "maxLength": 500, "pattern": "^(|https://[^\\s]+|/affiliate-images/[a-zA-Z0-9][a-zA-Z0-9._-]{0,120}\\.(png|jpg|jpeg|webp|gif))$" },
+        "priceLabel": { "type": "string", "maxLength": 32 },
+        "badge": { "type": "string", "maxLength": 24 },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "createdAtMs": { "type": "integer" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "category", "affiliateUrl", "imageUrl", "priceLabel", "badge", "sortOrder", "active", "featured", "createdAtMs", "updatedBy", "updatedAt"]
+    },
+    "AffiliateStat": {
+      "title": "AffiliateStat",
+      "description": "Aggregated impression and click-through counters per affiliate product.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "impressions": { "type": "integer" },
+        "clicks": { "type": "integer" },
+        "lastShownAtMs": { "type": "integer" },
+        "lastClickedAtMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "title", "impressions", "clicks", "updatedAt"]
+    },
+    "MembershipRecord": {
+      "title": "MembershipRecord",
+      "description": "Ad-free membership subscription state (£1 monthly, £8 yearly, £15 lifetime; includes app updates).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "plan": { "type": "string", "enum": ["monthly", "yearly", "lifetime"] },
+        "priceGbp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "pending_payment", "expired", "cancelled"] },
+        "includesUpdates": { "type": "boolean" },
+        "expiresAtMs": { "type": "integer" },
+        "authMethod": { "type": "string", "enum": ["google", "password"] },
+        "twoFactorEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "plan", "priceGbp", "status", "includesUpdates", "authMethod", "twoFactorEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard rankings ordered by accuracy-weighted points."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Private operator save state isolated strictly to the owner."
+    },
+    "/scenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/LiveScenario" },
+      "description": "Live remotely pushed exploit scenario drops."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SplashConfig" },
+      "description": "Publicly readable splash configuration managed exclusively by app administrators."
+    },
+    "/affiliateProducts/{productId}": {
+      "schema": { "$ref": "#/entities/AffiliateProduct" },
+      "description": "Affiliate linked products displayed on the splash screen, writable only by app administrators."
+    },
+    "/affiliateStats/{productId}": {
+      "schema": { "$ref": "#/entities/AffiliateStat" },
+      "description": "Impression and click-through stats per affiliate product. Admin reads all; clients can only increment by +1."
+    },
+    "/memberships/{userId}": {
+      "schema": { "$ref": "#/entities/MembershipRecord" },
+      "description": "Ad-free membership subscriptions. Owners read their own and submit pending checkout requests; admins activate/manage."
+    }
+  }
+}

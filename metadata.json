@@ -1,0 +1,6 @@
+{
+  "name": "RootShell: NetHunter (Beta)",
+  "description": "An interactive retro cyberpunk Termux and Kali NetHunter rootless terminal game for learning ethical hacking skills, custom scripting, package management, and live exploit labs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
